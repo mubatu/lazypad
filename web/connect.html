@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lazypad</title>
+  <link rel="icon" type="image/png" href="/static/icons/icon-192.png">
+  <style>
+    :root {
+      --bg: #0d0d0f; --surface: #17171a; --surface-2: #1f1f23; --line: rgba(255,255,255,.07);
+      --text: #f1f1f3; --muted: #8c8c95; --faint: #55555c;
+      --accent: #f2b24c; --accent-ink: #1a1306; --ok: #5fd18b; --danger: #f0605a;
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 40px 20px;
+      background: var(--bg); color: var(--text);
+      font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    [hidden] { display: none !important; }
+    .card { width: 100%; max-width: 440px; }
+    header { display: flex; align-items: center; gap: 12px; margin-bottom: 28px; }
+    header img { width: 44px; height: 44px; border-radius: 11px; }
+    h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -.02em; }
+    .sub { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); margin-right: 6px; vertical-align: 1px; }
+
+    .panel { background: var(--surface); border-radius: 22px; padding: 22px; }
+    .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: var(--bg); margin-bottom: 20px; }
+    .seg button {
+      border: 0; border-radius: 9px; padding: 8px 6px; font: inherit; font-size: 13px; font-weight: 500;
+      color: var(--muted); background: transparent; cursor: pointer;
+    }
+    .seg button.on { background: var(--surface-2); color: var(--text); }
+    .qr { background: #fff; border-radius: 16px; padding: 18px; width: 236px; height: 236px; margin: 0 auto; }
+    .qr svg { width: 100%; height: 100%; display: block; }
+    .qr svg path { fill: #0d0d0f; }
+    .scan { text-align: center; margin: 16px 0 2px; font-weight: 500; }
+    .url { text-align: center; color: var(--muted); font-size: 12.5px; word-break: break-all; margin: 0; }
+    .note { text-align: center; color: var(--muted); font-size: 13px; margin: 12px 0 0; }
+
+    .pin { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
+    .pin span { color: var(--muted); }
+    .pin b { font-size: 22px; letter-spacing: .18em; font-variant-numeric: tabular-nums; }
+
+    .rows { margin-top: 14px; background: var(--surface); border-radius: 18px; }
+    .row { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--line); font-size: 14px; }
+    .row:last-child { border-bottom: 0; }
+    .row .label { flex: 1; }
+    .row .label small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+    .badge { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 13px; font-weight: 700; }
+    .badge.ok { background: rgba(95,209,139,.16); color: var(--ok); }
+    .badge.warn { background: rgba(242,178,76,.16); color: var(--accent); }
+    .btn {
+      border: 0; border-radius: 10px; padding: 8px 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+      background: var(--surface-2); color: var(--text); flex: none;
+    }
+    .btn.accent { background: var(--accent); color: var(--accent-ink); }
+    .btn.danger { background: transparent; color: var(--danger); }
+    .stopped { text-align: center; }
+    .stopped h1 { margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+  <div class="card" id="running">
+    <header>
+      <img src="/static/icons/icon-192.png" alt="">
+      <div>
+        <h1>Lazypad</h1>
+        <p class="sub"><span class="dot"></span>Running on this Mac</p>
+      </div>
+    </header>
+
+    <div class="panel">
+      <div class="seg" id="seg">
+        <button data-kind="name" class="on">Mac name</button>
+        <button data-kind="ip">IP address</button>
+      </div>
+      <div class="qr" id="qr"></div>
+      <p class="scan">Scan with your phone's camera</p>
+      <p class="url" id="url"></p>
+      <p class="note" id="note"></p>
+      <div class="pin"><span>PIN</span><b id="pin">······</b></div>
+    </div>
+
+    <div class="rows">
+      <div class="row" id="permRow">
+        <div class="badge" id="permBadge">!</div>
+        <div class="label" id="permLabel">Checking permission…</div>
+        <button class="btn accent" id="permBtn" hidden>Open settings</button>
+      </div>
+      <div class="row">
+        <div class="label" id="clients">No phone connected
+          <small id="idle"></small>
+        </div>
+        <button class="btn danger" id="stopBtn">Stop</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card stopped" id="stopped" hidden>
+    <h1>Lazypad stopped</h1>
+    <p class="sub">You can close this tab. Open Lazypad again when you need it.</p>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let info = null;
+    let kind = "name";
+
+    const NOTES = {
+      name: "Best for iPhone. Keeps working when your Mac's IP address changes. After it opens, use Share → Add to Home Screen.",
+      ip: "Use this if the other code doesn't open, for example on some Android phones. It stops working if your Mac's IP address changes.",
+    };
+
+    function renderQR() {
+      if (!info) return;
+      if (!info.urls[kind]) kind = Object.keys(info.urls)[0] || "name";
+      document.querySelectorAll("#seg button").forEach((b) => {
+        b.classList.toggle("on", b.dataset.kind === kind);
+        b.disabled = !info.urls[b.dataset.kind];
+      });
+      $("qr").innerHTML = info.qr[kind] || "";
+      $("url").textContent = (info.urls[kind] || "Not connected to a network").replace(/#pin=\d+$/, "");
+      $("note").textContent = NOTES[kind];
+    }
+
+    function renderStatus() {
+      $("pin").textContent = info.pin;
+      const ok = info.permission;
+      $("permBadge").className = "badge " + (ok ? "ok" : "warn");
+      $("permBadge").textContent = ok ? "✓" : "!";
+      $("permLabel").innerHTML = ok
+        ? "Accessibility allowed"
+        : "Allow Lazypad to control the cursor<small>Settings → Privacy &amp; Security → Accessibility → turn on Lazypad</small>";
+      $("permBtn").hidden = ok;
+      const n = info.clients;
+      $("clients").firstChild.textContent = n === 0 ? "No phone connected" : n === 1 ? "1 phone connected" : `${n} phones connected`;
+      $("idle").textContent = `Stops by itself after ${info.idle_stop_minutes / 60} hours without use`;
+    }
+
+    async function load(first) {
+      try {
+        const res = await fetch("/api/connect-info", { cache: "no-store" });
+        info = await res.json();
+      } catch {
+        $("running").hidden = true;
+        $("stopped").hidden = false;
+        return;
+      }
+      if (first) renderQR();
+      renderStatus();
+    }
+
+    document.querySelectorAll("#seg button").forEach((b) =>
+      b.addEventListener("click", () => { kind = b.dataset.kind; renderQR(); })
+    );
+    $("permBtn").addEventListener("click", () => fetch("/api/open-accessibility", { method: "POST" }));
+    $("stopBtn").addEventListener("click", async () => {
+      await fetch("/api/stop", { method: "POST" }).catch(() => {});
+      $("running").hidden = true;
+      $("stopped").hidden = false;
+    });
+
+    load(true);
+    setInterval(() => { if (!$("running").hidden) load(false); }, 3000);
+  </script>
+</body>
+</html>
