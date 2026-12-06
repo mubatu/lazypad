@@ -1,73 +1,35 @@
-# Lazypad
+<p align="center">
+  <img src="assets/AppIcon-1024.png" width="128" alt="Lazypad icon">
+</p>
 
-Control your Mac from your phone while lying in bed.
+<h1 align="center">Lazypad</h1>
 
-Lazypad is a small server that runs on the Mac only while you need it, plus a clean dashboard you open on your phone and add to the home screen. It works on iPhone and Android, with nothing to install on the phone. The phone and the Mac must be on the same Wi‑Fi.
+<p align="center">Control your Mac from your phone while lying in bed.</p>
 
-## What you can do from the phone
+A small server on the Mac, which runs only when you start it, and a web dashboard on your phone. Works on iPhone and Android, with nothing to install on the phone. Both devices need to be on the same Wi‑Fi.
 
-- **Trackpad:** drag to move the cursor, tap to click, two-finger tap to right-click, two fingers to scroll, hold and then drag to select or move things
-- **Volume:** slider and mute
-- **Playback:** play/pause, next, previous (media keys, so they work in YouTube, Spotify, Music, VLC…)
-- **Quick keys:** ← / → (hold to repeat), Space, F (fullscreen), Esc
-- **Typing:** a text field that types on the Mac, with Esc, Tab, arrow keys, Delete and Return
+**From the phone:** trackpad (tap, right-click, scroll, drag), volume and mute, play/pause, next and previous, arrow keys, Space, fullscreen, Esc, and typing.
 
-## Install (once)
+## Install
 
 ```bash
 ./scripts/install.sh
 ```
 
-This creates a Python environment in `.venv` and the app `~/Applications/Lazypad.app`. Requires Python 3.10+ (`brew install python@3.13`) and the Xcode command line tools.
+Needs Python 3.10+ and the Xcode command line tools. Creates `~/Applications/Lazypad.app`.
 
 ## Use
 
-1. On the Mac: press ⌘Space, type **Lazypad**, press Return. A page opens with a QR code and your PIN.
-2. The first time, macOS asks for **Accessibility** permission. Turn on Lazypad in System Settings → Privacy & Security → Accessibility. Without it the cursor and keys can't be controlled.
-3. On the phone: scan the QR code with the camera. It opens the dashboard and signs in automatically.
-4. Add it to the home screen (iPhone: Share → Add to Home Screen; Android: ⋮ → Add to Home screen). If the home-screen app asks for the PIN, it's on the Mac's page.
+1. Open **Lazypad** from Spotlight or the Dock. A page with a QR code and a PIN opens.
+2. The first time, allow Lazypad in **System Settings → Privacy & Security → Accessibility**.
+3. Scan the QR code with your phone, then add the page to your home screen.
 
-Lazypad stops when you tap the power button on the phone, press **Stop** on the Mac page, or after **2 hours without use**. Opening Lazypad again while it's running just reopens the QR page.
+Lazypad stops from the phone, from the Mac page, or after 2 hours without use.
 
-### Which QR code?
+If the phone can't open the **Mac name** QR code, as happens on some Android phones, use the **IP address** one.
 
-- **Mac name** (default): uses your Mac's local name, like `My-MacBook.local`. Keeps working when the Mac's IP changes and on other Wi‑Fi networks. Best for iPhone.
-- **IP address**: for phones that can't open the `.local` name (some Android phones). Stops working if the Mac's IP changes. Rescan the QR code when that happens.
+## Good to know
 
-Networks that block devices from talking to each other (hotels, offices, many guest Wi‑Fi networks) won't work.
-
-## Security
-
-- Only devices on your local network can connect. The QR/PIN page is only reachable from the Mac itself.
-- Every phone needs the 6-digit PIN, kept in `~/.lazypad/config.json`. Delete that file to get a new PIN.
-- Five wrong PINs lock that device out for a minute.
-
-## Settings
-
-`~/.lazypad/config.json` can override:
-
-| Key | Default | |
-|---|---|---|
-| `port` | `38450` | Change only if another app uses it. Home-screen icons include the port. |
-| `idle_stop_minutes` | `120` | Auto-stop after this long without use. |
-
-Cursor speed, scroll speed and scrolling direction are set on the phone (⚙︎ button).
-
-Logs: `~/.lazypad/lazypad.log`
-
-## Development
-
-```bash
-.venv/bin/python -m lazypad            # run from Terminal (Terminal then needs the Accessibility permission)
-.venv/bin/python scripts/make_icons.py # redraw the icons
-```
-
-- `lazypad/server.py`: web server, PIN check, auto-stop
-- `lazypad/control.py`: mouse, keyboard and media keys (Quartz events)
-- `lazypad/volume.py`: system volume via `osascript`
-- `web/`: phone dashboard (`index.html`, `app.js`, `app.css`) and the Mac QR page (`connect.html`)
-- `scripts/install.sh`, `scripts/launcher.c`: builds `Lazypad.app`
-
-Code changes take effect the next time Lazypad starts; there's no need to rerun the installer.
-
-macOS ties the Accessibility permission to the app's exact signature. Rerunning the installer is safe: it only replaces `Lazypad.app` when the app itself changed (the launcher, the icon or the version). When that happens, the installer says so, and you need to remove Lazypad from the Accessibility list with **–** and allow it again.
+- Only devices on your local network can connect, and each one needs the PIN. The PIN is kept in `~/.lazypad/config.json`; delete that file to get a new one.
+- If the installer says the app changed, remove Lazypad from the Accessibility list with **–** and allow it again.
+- Logs: `~/.lazypad/lazypad.log`
