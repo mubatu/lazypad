@@ -105,7 +105,14 @@ class Lazypad:
     async def local_only(self, request: web.Request, handler):
         if not netinfo.is_local_network(request.remote):
             raise web.HTTPForbidden(text="Lazypad only accepts devices on your local network.")
-        return await handler(request)
+        response = await handler(request)
+        if request.path.startswith("/static/"):
+            # Re-check on every load (cheap 304 when unchanged), so updated files show up at once.
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
+    async def favicon(self, request: web.Request) -> web.FileResponse:
+        return web.FileResponse(WEB_DIR / "icons/favicon-64.png", headers={"Content-Type": "image/png"})
 
     def _require_loopback(self, request: web.Request) -> None:
         if not netinfo.is_loopback(request.remote):
@@ -251,6 +258,7 @@ class Lazypad:
     def make_app(self) -> web.Application:
         app = web.Application(middlewares=[self.local_only])
         app.router.add_get("/", self.index)
+        app.router.add_get("/favicon.ico", self.favicon)
         app.router.add_get("/api/ping", lambda r: web.json_response({"app": "lazypad"}))
         app.router.add_get("/connect", self.connect_page)
         app.router.add_get("/api/connect-info", self.connect_info)

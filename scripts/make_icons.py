@@ -4,6 +4,7 @@ Run: .venv/bin/python scripts/make_icons.py
 
 Outputs:
   web/icons/icon-512.png, icon-192.png, apple-touch-icon.png  (full-bleed square; the phone rounds the corners)
+  web/icons/favicon-32.png, favicon-64.png                    (rounded, for browser tabs)
   assets/AppIcon-1024.png                                     (macOS-style rounded icon with margins and shadow)
 """
 
@@ -34,6 +35,16 @@ def draw_source(img, rect) -> None:
 def phone_icon(img, size: int):
     rep = new_canvas(size)
     draw_source(img, NSMakeRect(0, 0, size, size))
+    AppKit.NSGraphicsContext.restoreGraphicsState()
+    return rep
+
+
+def favicon(img, size: int):
+    """Rounded, edge to edge, transparent corners: looks right in a browser tab."""
+    rep = new_canvas(size)
+    rect = NSMakeRect(0, 0, size, size)
+    AppKit.NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(rect, size * 0.22, size * 0.22).addClip()
+    draw_source(img, rect)
     AppKit.NSGraphicsContext.restoreGraphicsState()
     return rep
 
@@ -79,4 +90,6 @@ if __name__ == "__main__":
     save(phone_icon(img, 512), ROOT / "web/icons/icon-512.png")
     save(phone_icon(img, 192), ROOT / "web/icons/icon-192.png")
     save(phone_icon(img, 180), ROOT / "web/icons/apple-touch-icon.png")
+    save(favicon(img, 32), ROOT / "web/icons/favicon-32.png")
+    save(favicon(img, 64), ROOT / "web/icons/favicon-64.png")
     save(mac_icon(img), ROOT / "assets/AppIcon-1024.png")
