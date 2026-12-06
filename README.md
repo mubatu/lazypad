@@ -68,4 +68,6 @@ Logs: `~/.lazypad/lazypad.log`
 - `web/`: phone dashboard (`index.html`, `app.js`, `app.css`) and the Mac QR page (`connect.html`)
 - `scripts/install.sh`, `scripts/launcher.c`: builds `Lazypad.app`
 
-Code changes take effect the next time Lazypad starts; there's no need to rerun the installer. Rerunning it rebuilds the app, after which macOS may need Lazypad turned off and on again in the Accessibility list.
+Code changes take effect the next time Lazypad starts; there's no need to rerun the installer.
+
+macOS ties the Accessibility permission to the app's exact signature. Rerunning the installer is safe: it only replaces `Lazypad.app` when the app itself changed (the launcher, the icon or the version). When that happens, the installer says so, and you need to remove Lazypad from the Accessibility list with **–** and allow it again.

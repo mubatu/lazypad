@@ -4,7 +4,9 @@
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-APP="$HOME/Applications/Lazypad.app"
+APP="${LAZYPAD_APP:-$HOME/Applications/Lazypad.app}"
+HAD_APP=""
+[ -d "$APP" ] && HAD_APP=1
 cd "$REPO"
 
 # Pick a Python that has ready-made packages (newest versions sometimes don't yet).
@@ -27,14 +29,19 @@ echo "→ Python environment ($("$PY" --version))"
 .venv/bin/pip install --quiet --upgrade pip
 .venv/bin/pip install --quiet -r requirements.txt
 
-echo "→ Building $APP"
-rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-clang -O2 -Wall -o "$APP/Contents/MacOS/Lazypad" scripts/launcher.c
-printf '%s\n' "$REPO" > "$APP/Contents/Resources/repo-path"
+# Build the app in a staging folder first. macOS ties the Accessibility
+# permission to the app's exact signature, so the installed app is only
+# replaced (and re-signed) when something in it really changed. Changes to the
+# Python code or the web dashboard never need this: the app runs them from here.
+build_app() {
+  local app="$1"
+  mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+  clang -O2 -Wall -o "$app/Contents/MacOS/Lazypad" scripts/launcher.c
+  printf '%s\n' "$REPO" > "$app/Contents/Resources/repo-path"
 
-VERSION="$(.venv/bin/python -c 'import lazypad; print(lazypad.__version__)')"
-cat > "$APP/Contents/Info.plist" <<PLIST
+  local version
+  version="$(.venv/bin/python -c 'import lazypad; print(lazypad.__version__)')"
+  cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -45,25 +52,41 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>Lazypad</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>$VERSION</string>
-  <key>CFBundleVersion</key><string>$VERSION</string>
+  <key>CFBundleShortVersionString</key><string>$version</string>
+  <key>CFBundleVersion</key><string>$version</string>
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>LSUIElement</key><true/>
 </dict>
 </plist>
 PLIST
 
-ICONSET="$(mktemp -d)/AppIcon.iconset"
-mkdir -p "$ICONSET"
-for s in 16 32 128 256 512; do
-  sips -z $s $s assets/AppIcon-1024.png --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
-  sips -z $((s * 2)) $((s * 2)) assets/AppIcon-1024.png --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
-done
-iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
-rm -rf "$(dirname "$ICONSET")"
+  local iconset="$WORK/AppIcon.iconset"
+  rm -rf "$iconset"
+  mkdir -p "$iconset"
+  for s in 16 32 128 256 512; do
+    sips -z $s $s assets/AppIcon-1024.png --out "$iconset/icon_${s}x${s}.png" >/dev/null
+    sips -z $((s * 2)) $((s * 2)) assets/AppIcon-1024.png --out "$iconset/icon_${s}x${s}@2x.png" >/dev/null
+  done
+  iconutil -c icns "$iconset" -o "$app/Contents/Resources/AppIcon.icns"
+}
 
-codesign --force --sign - "$APP" >/dev/null 2>&1
-touch "$APP"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+STAGE="$WORK/Lazypad.app"
+build_app "$STAGE"
+codesign --force --sign - "$STAGE" >/dev/null 2>&1  # ad-hoc signing is deterministic
+
+if [ -d "$APP" ] && diff -rq "$STAGE" "$APP" >/dev/null 2>&1; then
+  echo "→ $APP is already up to date (Accessibility permission kept)"
+  REBUILT=0
+else
+  echo "→ Installing $APP"
+  rm -rf "$APP"
+  mkdir -p "$(dirname "$APP")"
+  ditto "$STAGE" "$APP"
+  touch "$APP"
+  REBUILT=1
+fi
 
 echo
 echo "✓ Lazypad is installed."
@@ -71,5 +94,8 @@ echo
 echo "  Start it:  press ⌘Space, type Lazypad, press Return."
 echo "  First time: macOS asks for Accessibility permission. Turn on Lazypad in"
 echo "              System Settings → Privacy & Security → Accessibility."
-echo "  Note: after running this script again, you may need to turn Lazypad off"
-echo "        and on again in that list."
+if [ "$REBUILT" = 1 ] && [ -n "${HAD_APP:-}" ]; then
+  echo
+  echo "  ⚠ The app itself changed, so macOS sees it as a new app. In that"
+  echo "    Accessibility list, remove Lazypad with –, then open Lazypad again and allow it."
+fi
